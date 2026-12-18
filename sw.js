@@ -1,4 +1,4 @@
-const CACHE='cuadra-balisa-v6';
+const CACHE='cuadra-balisa-v7';
 
 self.addEventListener('install', e => {
   // No precaching - just activate immediately

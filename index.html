@@ -114,6 +114,7 @@ textarea{resize:vertical;}
 .lb-cap{color:#EACBB4;font-size:12px;margin-top:10px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;text-align:center;}
 .lb-nav{display:flex;gap:14px;margin-top:12px;}
 .lb-nav button{color:#fff;background:rgba(255,255,255,0.18);border:none;border-radius:8px;padding:9px 20px;font-size:14px;cursor:pointer;font-weight:700;min-height:44px;touch-action:manipulation;}
+.card.sal{opacity:.88}
 </style>
 
 <div class="lb" id="lb">
@@ -129,9 +130,14 @@ textarea{resize:vertical;}
 
 
 const LOGO_SRC='logo.png';;
-const STATS=['Jugador/a','Lesionado/a','Criando','Potro/a','Muerto/a','Vendido/a'];
+const STATS=['Jugador/a','Lesionado/a','Criando','Potro/a','Vendido/a','Devuelto/a','Muerto/a'];
+const SAL=['Vendido/a','Devuelto/a','Muerto/a'];
+const ACT=STATS.filter(s=>!SAL.includes(s));
+const isSal=h=>SAL.includes(h.status);
+const evLbl=s=>s==='Muerto/a'?'Fecha de defunción':s==='Vendido/a'?'Fecha de venta':'Fecha de salida';
+const dstLbl=s=>s==='Muerto/a'?'Causa / observaciones':s==='Vendido/a'?'Vendido a / destino':'Devuelto a / destino';
 const COATS=['Alazán','Castaño','Negro','Tordo','Bayo','Palomino','Ruano','Pío','Gris','Isabela'];
-const SS={'Jugador/a':{bg:'#d4edda',c:'#155724'},'Lesionado/a':{bg:'#f8d7da',c:'#721c24'},'Criando':{bg:'#e8d5fb',c:'#6f42c1'},'Potro/a':{bg:'#cce5ff',c:'#004085'},'Muerto/a':{bg:'#d6d8db',c:'#383d41'},'Vendido/a':{bg:'#efebe9',c:'#4e342e'}};
+const SS={'Jugador/a':{bg:'#d4edda',c:'#155724'},'Lesionado/a':{bg:'#f8d7da',c:'#721c24'},'Criando':{bg:'#e8d5fb',c:'#6f42c1'},'Potro/a':{bg:'#cce5ff',c:'#004085'},'Muerto/a':{bg:'#d6d8db',c:'#383d41'},'Vendido/a':{bg:'#efebe9',c:'#4e342e'},'Devuelto/a':{bg:'#fff3cd',c:'#856404'}};
 const CC={'Alazán':'#C06030','Castaño':'#8B4513','Negro':'#3C3C3C','Tordo':'#9EA0A3','Bayo':'#D4AA70','Pío':'#E8D4A0','Ruano':'#A06060','Palomino':'#D4A855','Gris':'#AAAAAA','Isabela':'#D4C070'};
 const INIT=[
   {id:'1',name:'NOCHE',sex:'Hembra',dob:'2018-01-01',coat:'Negro',ueln:'724908000111432',elecId:'1001000072408080119442',region:'Castilla y León',status:'Jugador/a',motherId:null,fatherId:null,motherName:'',fatherName:'',photos:['noche.jpg'],notes:'',vetNotes:'',vetUpdates:[],comments:[],passportPhoto:null,localizacion:'Monte Balisa',locCustom:'',propietario:'Monte Balisa',propCustom:'',eventDate:''},
@@ -151,26 +157,31 @@ const INIT=[
 
 window.addEventListener('load', function() {
 
-let H=[],view='list',selId=null,ed=false,ef={},pt='info',srch='',fst='',addF={};
+let grp='act',H=[],view='list',selId=null,ed=false,ef={},pt='info',srch='',fst='',addF={};
 
-function def_horse(){return {id:uid(),name:'',sex:'Hembra',dob:'',coat:'Castaño',ueln:'',elecId:'',region:'',status:'Potro/a',motherId:null,fatherId:null,motherName:'',fatherName:'',photos:[],notes:'',vetNotes:'',vetUpdates:[],comments:[],passportPhoto:null,localizacion:'Monte Balisa',locCustom:'',propietario:'Monte Balisa',propCustom:'',eventDate:''};}
+function def_horse(){return {id:uid(),name:'',sex:'Hembra',dob:'',coat:'Castaño',ueln:'',elecId:'',region:'',status:'Potro/a',motherId:null,fatherId:null,motherName:'',fatherName:'',photos:[],notes:'',vetNotes:'',vetUpdates:[],comments:[],passportPhoto:null,localizacion:'Monte Balisa',locCustom:'',propietario:'Monte Balisa',propCustom:'',eventDate:'',destino:''};}
 
 const firebaseConfig={apiKey:"AIzaSyDFlra-5PRzU5K2HLguaWjTcLSzxuGSPtQ",authDomain:"cuadra-balisa.firebaseapp.com",projectId:"cuadra-balisa",storageBucket:"cuadra-balisa.firebasestorage.app",messagingSenderId:"862284275296",appId:"1:862284275296:web:bc492bc6dbd4cf3f326d05"};
 firebase.initializeApp(firebaseConfig);
 const db=firebase.firestore();
 const COL='caballos';
 
-function normalizeH(h){return{...h,motherName:h.motherName||'',fatherName:h.fatherName||'',vetNotes:h.vetNotes||'',localizacion:h.localizacion||'Monte Balisa',locCustom:h.locCustom||'',propietario:h.propietario||'Monte Balisa',propCustom:h.propCustom||'',eventDate:h.eventDate||'',photos:h.photos||[],vetUpdates:h.vetUpdates||[],comments:h.comments||[],passportPhoto:h.passportPhoto||null,extraDocs:h.extraDocs||[]};}
+function normalizeH(h){return{...h,motherName:h.motherName||'',fatherName:h.fatherName||'',vetNotes:h.vetNotes||'',localizacion:h.localizacion||'Monte Balisa',locCustom:h.locCustom||'',propietario:h.propietario||'Monte Balisa',propCustom:h.propCustom||'',eventDate:h.eventDate||'',destino:h.destino||'',photos:h.photos||[],vetUpdates:h.vetUpdates||[],comments:h.comments||[],passportPhoto:h.passportPhoto||null,extraDocs:h.extraDocs||[]};}
 
 function showToast(msg,err){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#196B24;color:#EACBB4;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:700;z-index:9998;opacity:0;transition:opacity .3s;max-width:80vw;text-align:center;';document.body.appendChild(t);}t.textContent=msg;t.style.background=err?'#c0392b':'#196B24';t.style.opacity='1';setTimeout(()=>{t.style.opacity='0';},2500);}
 
 async function loadD(){
-  try{
-    document.getElementById('app').innerHTML='<div style="padding:48px;text-align:center;color:#196B24;font-size:14px">Cargando datos...</div>';
-    const snap=await db.collection(COL).get();
-    if(!snap.empty){H=snap.docs.map(d=>normalizeH({id:d.id,...d.data()}));H.sort((a,b)=>a.name.localeCompare(b.name));return;}
-  }catch(e){console.log('Firebase load error:',e);}
-  // First run: seed with INIT
+  document.getElementById('app').innerHTML='<div style="padding:48px;text-align:center;color:#196B24;font-size:14px">Cargando datos...</div>';
+  let snap;
+  try{snap=await db.collection(COL).get();}
+  catch(e){
+    console.log('Firebase load error:',e);
+    // NUNCA sembrar datos iniciales si falla la lectura: sobrescribiría los datos reales
+    document.getElementById('app').innerHTML='<div style="padding:40px 20px;text-align:center"><div style="font-size:15px;font-weight:700;color:#c0392b;margin-bottom:8px">No se han podido cargar los datos</div><div style="font-size:13px;color:#555;margin-bottom:16px">Tus datos NO se han modificado. Comprueba la conexión y vuelve a intentarlo.</div><button class="btn bp" onclick="location.reload()">Reintentar</button></div>';
+    throw e;
+  }
+  if(!snap.empty){H=snap.docs.map(d=>normalizeH({id:d.id,...d.data()}));H.sort((a,b)=>a.name.localeCompare(b.name));return;}
+  // Solo si la colección está realmente vacía: semilla inicial
   H=JSON.parse(JSON.stringify(INIT));
   try{
     const batch=db.batch();
@@ -178,6 +189,13 @@ async function loadD(){
     await batch.commit();
     showToast('Datos iniciales cargados ✓');
   }catch(e){console.log('Seed error:',e);}
+}
+
+function exportCopia(){
+  const blob=new Blob([JSON.stringify(H,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='copia_cuadra_balisa_'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
 }
 
 async function saveD(){/* legacy - not used */}
@@ -202,21 +220,32 @@ function dot(coat,sz){sz=sz||8;return`<span style="display:inline-block;width:${
 function sexIcon(sex){return sex==='Macho'?'<span style="color:#1565C0;font-size:13px;font-weight:700">♂</span>':'<span style="color:#c2185b;font-size:13px;font-weight:700">♀</span>';}
 function hico(coat){const c=CC[coat]||'#888';return`<svg width="52" height="52" viewBox="0 0 60 60"><ellipse cx="28" cy="40" rx="16" ry="12" fill="${c}" opacity=".85"/><circle cx="36" cy="22" r="11" fill="${c}"/><ellipse cx="42" cy="15" rx="4" ry="6" fill="${c}" transform="rotate(-20 42 15)"/><ellipse cx="23" cy="52" rx="3" ry="5" fill="${c}" opacity=".9"/><ellipse cx="31" cy="53" rx="3" ry="5" fill="${c}" opacity=".9"/><circle cx="38" cy="19" r="2" fill="white" opacity=".8"/><circle cx="39" cy="19" r="1" fill="#333"/></svg>`;}
 
-function rHdr(){return`<div class="hdr"><img src="${LOGO_SRC}" class="hdr-logo" alt="Balisa"><div class="hdr-text"><div class="ht">Cuadra Monte de Balisa</div><div class="hs">Gestión Equina &nbsp;·&nbsp; ${H.length} animales</div></div></div>`;}
+function rHdr(){return`<div class="hdr"><img src="${LOGO_SRC}" class="hdr-logo" alt="Balisa"><div class="hdr-text"><div class="ht">Cuadra Monte de Balisa</div><div class="hs">Gestión Equina &nbsp;·&nbsp; ${H.filter(h=>!isSal(h)).length} animales en la cuadra</div></div></div>`;}
 
 function horseNames(){return H.map(h=>h.name).join(',');}
 
 function rList(){
-  const fil=H.filter(h=>(!srch||h.name.toLowerCase().includes(srch.toLowerCase())||h.coat.toLowerCase().includes(srch.toLowerCase()))&&(!fst||h.status===fst));
-  let sum='';STATS.forEach(s=>{const cnt=H.filter(h=>h.status===s).length;if(!cnt)return;const st=SS[s];sum+=`<span class="chip" style="background:${st.bg};color:${st.c};border:${fst===s?'2px solid '+st.c:'2px solid transparent'}" data-a="fst" data-v="${ec(s)}">${ec(s)} ${cnt}</span>`;});
-  const males=H.filter(h=>h.sex==='Macho').length,fem=H.filter(h=>h.sex==='Hembra').length;
+  const inGrp=h=>grp==='sal'?isSal(h):!isSal(h);
+  const base=H.filter(inGrp);
+  const q=srch.toLowerCase();
+  const match=h=>!q||h.name.toLowerCase().includes(q)||(h.coat||'').toLowerCase().includes(q)||(h.destino||'').toLowerCase().includes(q);
+  const fil=base.filter(h=>match(h)&&(!fst||h.status===fst));
+  const nAct=H.filter(h=>!isSal(h)).length,nSal=H.filter(isSal).length;
+  const tabs=`<div class="tabs" style="margin-bottom:10px"><button class="tab${grp==='act'?' on':''}" data-a="grp" data-v="act">En la cuadra (${nAct})</button><button class="tab${grp==='sal'?' on':''}" data-a="grp" data-v="sal">Salidas (${nSal})</button></div>`;
+  let sum='';(grp==='sal'?SAL:ACT).forEach(s=>{const cnt=base.filter(h=>h.status===s).length;if(!cnt)return;const st=SS[s];sum+=`<span class="chip" style="background:${st.bg};color:${st.c};border:${fst===s?'2px solid '+st.c:'2px solid transparent'}" data-a="fst" data-v="${ec(s)}">${ec(s)} ${cnt}</span>`;});
+  const males=base.filter(h=>h.sex==='Macho').length,fem=base.filter(h=>h.sex==='Hembra').length;
   let cards='';
-  if(!fil.length){cards=`<div style="text-align:center;padding:32px;font-size:13px;color:var(--color-text-secondary)">${srch||fst?'Sin resultados':'Sin caballos'}</div>`;}
+  if(!fil.length){
+    const otherN=q?H.filter(h=>!inGrp(h)&&match(h)).length:0;
+    const hint=otherN?`<div style="margin-top:8px"><button class="btn bsm" data-a="grp" data-v="${grp==='sal'?'act':'sal'}">Ver ${otherN} resultado${otherN>1?'s':''} en ${grp==='sal'?'En la cuadra':'Salidas'}</button></div>`:'';
+    cards=`<div style="text-align:center;padding:32px;font-size:13px;color:var(--color-text-secondary)">${srch||fst?'Sin resultados':(grp==='sal'?'Aún no hay salidas':'Sin caballos')}${hint}</div>`;
+  }
   else fil.forEach(h=>{
-    const ph2=h.photos&&h.photos[0]?`<img src="${h.photos[0]}">`:`<div style="padding:4px">${hico(h.coat)}</div>`;const missingDoc=!h.ueln&&!h.elecId;
-    cards+=`<div class="card" data-a="sel" data-v="${h.id}"><div class="cph">${ph2}</div><div class="ci"><div class="cn" title="${ec(h.name)}">${ec(h.name)}</div><div class="csub">${sexIcon(h.sex)}${bdg(h.status,true)}</div><div style="font-size:10px;color:#888;margin-top:3px">${dot(h.coat)}${ec(h.coat)}${ag(h.dob)?' · '+ag(h.dob):''}</div>${missingDoc?`<div style="font-size:9px;color:#856404;background:#fff3cd;border-radius:3px;padding:2px 5px;margin:3px 0 1px;font-weight:700">⚠ Doc. ID Pendiente</div>`:''}</div></div>`;
+    const ph2=h.photos&&h.photos[0]?`<img src="${h.photos[0]}">`:`<div style="padding:4px">${hico(h.coat)}</div>`;const missingDoc=!isSal(h)&&!h.ueln&&!h.elecId;
+    const salInfo=isSal(h)?`<div style="font-size:9px;color:#6d4c41;margin-top:3px;line-height:1.3">${h.eventDate?fd(h.eventDate):''}${h.destino?(h.eventDate?' · ':'')+ec(h.destino):''}</div>`:'';
+    cards+=`<div class="card${isSal(h)?' sal':''}" data-a="sel" data-v="${h.id}"><div class="cph">${ph2}</div><div class="ci"><div class="cn" title="${ec(h.name)}">${ec(h.name)}</div><div class="csub">${sexIcon(h.sex)}${bdg(h.status,true)}</div><div style="font-size:10px;color:#888;margin-top:3px">${dot(h.coat)}${ec(h.coat)}${ag(h.dob)?' · '+ag(h.dob):''}</div>${salInfo}${missingDoc?`<div style="font-size:9px;color:#856404;background:#fff3cd;border-radius:3px;padding:2px 5px;margin:3px 0 1px;font-weight:700">⚠ Doc. ID Pendiente</div>`:''}</div></div>`;
   });
-  return`<div class="sum">${sum}</div><div style="font-size:11px;color:#888;margin-bottom:8px;font-weight:500">♂ ${males} machos &nbsp;·&nbsp; ♀ ${fem} yeguas &nbsp;·&nbsp; ${H.length} total</div><div class="search-row"><button class="btn bsm bp" data-a="add">+ Nuevo</button>${fst?`<button class="btn bsm" style="border-color:rgba(25,107,36,0.3)" data-a="clrfst">✕ Filtro</button>`:''}<input id="si" value="${ec(srch)}" placeholder="Buscar por nombre o pelaje..." style="flex:1"></div><div class="grid">${cards}</div>`;
+  return`${tabs}<div class="sum">${sum}</div><div style="font-size:11px;color:#888;margin-bottom:8px;font-weight:500">♂ ${males} machos &nbsp;·&nbsp; ♀ ${fem} yeguas &nbsp;·&nbsp; ${base.length} ${grp==='sal'?'salidas':'en la cuadra'}</div><div class="search-row"><button class="btn bsm bp" data-a="add">+ Nuevo</button>${fst?`<button class="btn bsm" style="border-color:rgba(25,107,36,0.3)" data-a="clrfst">✕ Filtro</button>`:''}<input id="si" value="${ec(srch)}" placeholder="Buscar por nombre o pelaje..." style="flex:1"></div><div class="grid">${cards}</div><div style="text-align:center;margin:18px 0 6px"><button class="btn bsm" data-a="export">⬇ Descargar copia de seguridad</button></div>`;
 }
 
 function rTree(h){
@@ -249,18 +278,18 @@ function rProf(){
   const mo=H.find(x=>x.id===h.motherId),fa=H.find(x=>x.id===h.fatherId);
   const ph2=(ed&&ef.photos&&ef.photos[0])||(h.photos&&h.photos[0]);
   const cur=ed?ef:h;
-  const isMuertVend=['Muerto/a','Vendido/a'].includes(cur.status||h.status);
-  const eventLabel=(cur.status||h.status)==='Muerto/a'?'Fecha de defunción':'Fecha de venta';
+  const isMuertVend=SAL.includes(cur.status||h.status);
+  const eventLabel=evLbl(cur.status||h.status);const destLabel=dstLbl(cur.status||h.status);
   let pHdr=`<div style="display:flex;gap:13px;align-items:flex-start;margin-bottom:13px"><div class="pph">${ph2?`<img src="${ph2}" data-lb-hid="${h.id}" data-lb-idx="0" style="width:100%;height:100%;object-fit:cover;cursor:zoom-in">`:`<div style="padding:4px">${hico(h.coat)}</div>`}</div><div style="flex:1">${ed?`<input id="ef-nm" value="${ec(ef.name||h.name)}" style="font-size:16px;font-weight:700;margin-bottom:5px">`:`<div style="font-size:16px;font-weight:700;margin-bottom:4px">${ec(h.name)}</div>`}${bdg(h.status)}&nbsp;${sexIcon(h.sex)}<div style="font-size:11px;color:var(--color-text-secondary);margin-top:3px">${h.sex} · ${ag(h.dob)} · ${dot(h.coat)}${h.coat}</div><div style="font-size:11px;margin-top:2px;color:var(--color-text-secondary)">📍 ${(h.localizacion==='Otra'?h.locCustom:h.localizacion)||'—'}</div><div style="font-size:11px;margin-top:1px;color:var(--color-text-secondary)">👤 ${(h.propietario==='Otro'?h.propCustom:h.propietario)||'—'}</div></div></div>`;
   const tabs=`<div class="tabs">${[['info','Ficha'],['tree','Genealogía'],['vet','Veterinario'],['docs','Documentos']].map(([v,l])=>`<button class="tab${pt===v?' on':''}" data-a="pt" data-v="${v}">${l}</button>`).join('')}</div>`;
   let tc='';
   if(pt==='info'){
-    const ssSel=ed?`<div class="sec">Estado</div><div class="ssel">${STATS.map(s=>{const st=SS[s];return`<button class="sopt" data-a="efst" data-v="${ec(s)}" style="background:${st.bg};color:${st.c};border-color:${(ef.status||h.status)===s?st.c:'transparent'}">${ec(s)}</button>`;}).join('')}</div>${isMuertVend?`<div style="margin-bottom:10px"><div class="fl">${eventLabel}</div><input type="date" id="ef-ed" value="${ec(ef.eventDate||h.eventDate||'')}"></div>`:''}`:'';
+    const ssSel=ed?`<div class="sec">Estado</div><div class="ssel">${STATS.map(s=>{const st=SS[s];return`<button class="sopt" data-a="efst" data-v="${ec(s)}" style="background:${st.bg};color:${st.c};border-color:${(ef.status||h.status)===s?st.c:'transparent'}">${ec(s)}</button>`;}).join('')}</div>${isMuertVend?`<div style="margin-bottom:10px"><div class="fl">${eventLabel}</div><input type="date" id="ef-ed" value="${ec(ef.eventDate||h.eventDate||'')}"></div><div style="margin-bottom:10px"><div class="fl">${destLabel}</div><input id="ef-dst" value="${ec(ef.destino!==undefined?ef.destino:(h.destino||''))}" placeholder="Ej: Devuelta a La Verdosa"></div>`:''}`:'';
     const mf=ed?`<div class="fg"><div><div class="fl">Sexo</div><select id="ef-sx"><option${(ef.sex||h.sex)==='Macho'?' selected':''}>Macho</option><option${(ef.sex||h.sex)==='Hembra'?' selected':''}>Hembra</option></select></div><div><div class="fl">Nacimiento</div><input type="date" id="ef-db" value="${ec(ef.dob||h.dob||'')}"></div><div><div class="fl">Pelaje</div><input id="ef-ct" value="${ec(ef.coat||h.coat||'')}" list="dl-coats" placeholder="Ej: Castaño tostado"><datalist id="dl-coats">${COATS.map(c=>`<option value="${ec(c)}">`).join('')}</datalist></div><div><div class="fl">Comunidad</div><input id="ef-rg" value="${ec(ef.region||h.region||'')}"></div></div>`:`<div class="fg"><div><div class="fl">Sexo</div><div class="fv">${sexIcon(h.sex)} ${h.sex}</div></div><div><div class="fl">Nacimiento</div><div class="fv">${fd(h.dob)}</div></div><div><div class="fl">Pelaje</div><div class="fv">${dot(h.coat)}${h.coat}</div></div><div><div class="fl">Comunidad</div><div class="fv">${ec(h.region||'-')}</div></div></div>`;
     const ids=ed?`<div style="margin-bottom:10px"><div style="margin-bottom:6px"><div class="fl">UELN</div><input id="ef-ul" value="${ec(ef.ueln||h.ueln||'')}"></div><div><div class="fl">Nº ID Electrónica</div><input id="ef-ei" value="${ec(ef.elecId||h.elecId||'')}"></div></div>`:`<div style="margin-bottom:10px">${(!h.ueln&&!h.elecId)?`<div style="font-size:11px;color:#856404;background:#fff3cd;border:1px solid #ffd875;border-radius:6px;padding:6px 10px;margin-bottom:8px;font-weight:600">⚠ Doc. Identificación Pendiente</div>`:''}<div style="margin-bottom:5px"><div class="fl">UELN</div><div class="fv"><code style="font-size:11px">${ec(h.ueln||'—')}</code></div></div><div><div class="fl">Nº ID Electrónica</div><div class="fv"><code style="font-size:11px">${ec(h.elecId||'—')}</code></div></div></div>`;
     const fam=ed?`${datalist()}<div class="fg"><div><div class="fl">Madre</div><input id="ef-mo" value="${ec(ef.motherName!==undefined?ef.motherName:(H.find(x=>x.id===h.motherId)?.name||h.motherName||''))}" list="dl-horses" placeholder="Buscar o escribir..."></div><div><div class="fl">Padre</div><input id="ef-fa" value="${ec(ef.fatherName!==undefined?ef.fatherName:(H.find(x=>x.id===h.fatherId)?.name||h.fatherName||''))}" list="dl-horses" placeholder="Buscar o escribir..."></div></div>`:`<div class="fg"><div><div class="fl">Madre</div><div class="fv">${mo?`<button style="background:none;border:none;cursor:pointer;color:#196B24;font-weight:600;padding:0;font-size:13px" data-a="nav" data-v="${mo.id}">${ec(mo.name)}</button>`:h.motherName?`<span>${ec(h.motherName)}</span>`:'<span style="color:var(--color-text-secondary)">—</span>'}</div></div><div><div class="fl">Padre</div><div class="fv">${fa?`<button style="background:none;border:none;cursor:pointer;color:#196B24;font-weight:600;padding:0;font-size:13px" data-a="nav" data-v="${fa.id}">${ec(fa.name)}</button>`:h.fatherName?`<span>${ec(h.fatherName)}</span>`:'<span style="color:var(--color-text-secondary)">—</span>'}</div></div></div>`;
     const locProp=ed?`<div class="sec">Localización</div><div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><label style="font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px"><input type="radio" name="loc" id="loc-mb" value="Monte Balisa" ${(ef.localizacion||h.localizacion||'Monte Balisa')==='Monte Balisa'?'checked':''} style="width:auto"> Monte Balisa</label><label style="font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px"><input type="radio" name="loc" id="loc-ot" value="Otra" ${(ef.localizacion||h.localizacion)==='Otra'?'checked':''} style="width:auto"> Otra</label>${(ef.localizacion||h.localizacion)==='Otra'?`<input id="loc-custom" value="${ec(ef.locCustom||h.locCustom||'')}" placeholder="Nombre de la finca" style="flex:1;min-width:120px">`:'' }</div><div class="sec">Propietario</div><div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><label style="font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px"><input type="radio" name="prop" id="prop-mb" value="Monte Balisa" ${(ef.propietario||h.propietario||'Monte Balisa')==='Monte Balisa'?'checked':''} style="width:auto"> Monte Balisa</label><label style="font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px"><input type="radio" name="prop" id="prop-ot" value="Otro" ${(ef.propietario||h.propietario)==='Otro'?'checked':''} style="width:auto"> Otro</label>${(ef.propietario||h.propietario)==='Otro'?`<input id="prop-custom" value="${ec(ef.propCustom||h.propCustom||'')}" placeholder="Nombre del propietario" style="flex:1;min-width:120px">`:'' }</div>`:`<div class="sec">Localización y Propietario</div><div class="fg"><div><div class="fl">Localización</div><div class="fv">📍 ${h.localizacion==='Otra'?h.locCustom:h.localizacion||'Monte Balisa'}</div></div><div><div class="fl">Propietario</div><div class="fv">👤 ${h.propietario==='Otro'?h.propCustom:h.propietario||'Monte Balisa'}</div></div></div>`;
-    const evDate=!ed&&isMuertVend&&h.eventDate?`<div style="font-size:12px;background:#fff3cd;border-radius:var(--border-radius-md);padding:6px 10px;margin-bottom:8px"><strong>${(h.status)==='Muerto/a'?'Fecha defunción':'Fecha venta'}:</strong> ${fd(h.eventDate)}</div>`:'';
+    const evDate=!ed&&isMuertVend&&(h.eventDate||h.destino)?`<div style="font-size:12px;background:#fff3cd;border-radius:var(--border-radius-md);padding:6px 10px;margin-bottom:8px">${h.eventDate?`<div><strong>${evLbl(h.status)}:</strong> ${fd(h.eventDate)}</div>`:''}${h.destino?`<div><strong>${dstLbl(h.status)}:</strong> ${ec(h.destino)}</div>`:''}</div>`:'';
     const notes=ed?`<textarea id="ef-nt" rows="3" style="margin-bottom:8px;width:100%">${ec(ef.notes!==undefined?ef.notes:h.notes||'')}</textarea>`:`<div class="notebox">${ec(h.notes)||'Sin notas'}</div>`;
     const photos=ed?`<div class="sec">Fotos</div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">${(ef.photos||h.photos||[]).map((p2,i)=>`<div style="position:relative;width:54px;height:54px"><img src="${p2}" style="width:54px;height:54px;object-fit:cover;border-radius:6px"><button data-a="rmph" data-v="${i}" style="position:absolute;top:-4px;right:-4px;width:15px;height:15px;border-radius:50%;background:#dc3545;border:none;color:white;font-size:10px;cursor:pointer">×</button></div>`).join('')}<button class="btn bsm" data-a="addph" style="width:54px;height:54px;font-size:18px;border-radius:6px">+</button></div>`:'';
     tc=ssSel+evDate+`<div class="sec">Datos del animal</div>`+mf+`<div class="sec">Identificación</div>`+ids+`<div class="sec">Genealogía</div>`+fam+locProp+`<div class="sec">Notas generales</div>`+notes+photos;
@@ -314,11 +343,11 @@ ${docs.length?docsHtml:`<div style="font-size:12px;color:var(--color-text-second
 }
 
 function rAdd(){
-  const isMV=['Muerto/a','Vendido/a'].includes(addF.status||'');
-  const evLabel=(addF.status)==='Muerto/a'?'Fecha de defunción':'Fecha de venta';
+  const isMV=SAL.includes(addF.status||'');
+  const evLabel=evLbl(addF.status);
   return`<div class="brow"><button class="btn bsm" data-a="back">← Cancelar</button><span style="font-size:15px;font-weight:700;flex:1">Nuevo caballo</span><button class="btn bsm bp" data-a="svadd">Guardar</button></div>
 <div class="sec">Estado</div><div class="ssel">${STATS.map(s=>{const st=SS[s];return`<button class="sopt" data-a="afst" data-v="${ec(s)}" style="background:${st.bg};color:${st.c};border-color:${addF.status===s?st.c:'transparent'}">${ec(s)}</button>`;}).join('')}</div>
-${isMV?`<div style="margin-bottom:10px"><div class="fl">${evLabel}</div><input type="date" id="af-ed" value="${ec(addF.eventDate||'')}"></div>`:''}
+${isMV?`<div style="margin-bottom:10px"><div class="fl">${evLabel}</div><input type="date" id="af-ed" value="${ec(addF.eventDate||'')}"></div><div style="margin-bottom:10px"><div class="fl">${dstLbl(addF.status)}</div><input id="af-dst" value="${ec(addF.destino||'')}"></div>`:''}
 <div class="sec">Datos básicos</div><div class="fg">
 <div style="grid-column:1/-1"><div class="fl">Nombre *</div><input id="af-nm" value="${ec(addF.name||'')}" placeholder="Nombre del caballo"></div>
 <div><div class="fl">Sexo</div><select id="af-sx"><option${addF.sex==='Macho'?' selected':''}>Macho</option><option${addF.sex!=='Macho'?' selected':''}>Hembra</option></select></div>
@@ -349,7 +378,7 @@ ${addF.propietario==='Otro'?`<input id="af-pc" value="${ec(addF.propCustom||'')}
 }
 
 function captureAddFields(){
-  const nm=gv('af-nm'),sx=gv('af-sx'),db=gv('af-db'),ct=gv('af-ct'),rg=gv('af-rg'),ul=gv('af-ul'),ei=gv('af-ei'),mo=gv('af-mo'),fa=gv('af-fa'),nt=gv('af-nt'),vn=gv('af-vn'),lc=gv('af-lc'),pc=gv('af-pc'),ed2=gv('af-ed');
+  const nm=gv('af-nm'),sx=gv('af-sx'),db=gv('af-db'),ct=gv('af-ct'),rg=gv('af-rg'),ul=gv('af-ul'),ei=gv('af-ei'),mo=gv('af-mo'),fa=gv('af-fa'),nt=gv('af-nt'),vn=gv('af-vn'),lc=gv('af-lc'),pc=gv('af-pc'),ed2=gv('af-ed'),dst2=gv('af-dst');
   const loc=document.querySelector('input[name="aloc"]:checked');
   const prop=document.querySelector('input[name="aprop"]:checked');
   if(nm!==null&&nm!==undefined)addF.name=nm.toUpperCase();
@@ -362,6 +391,7 @@ function captureAddFields(){
   if(loc)addF.localizacion=loc.value;if(lc!==null&&lc!==undefined)addF.locCustom=lc;
   if(prop)addF.propietario=prop.value;if(pc!==null&&pc!==undefined)addF.propCustom=pc;
   if(ed2!==null&&ed2!==undefined)addF.eventDate=ed2;
+  if(dst2!==null&&dst2!==undefined)addF.destino=dst2;
 }
 
 function render(){let body=view==='list'?rList():view==='profile'?rProf():rAdd();document.getElementById('app').innerHTML=`<div class="app">${rHdr()}<div class="body">${body}</div></div>`;attachEv();}
@@ -406,6 +436,8 @@ function handleClick(ev){
     case 'pt':pt=v;render();break;
     case 'fst':fst=fst===v?'':v;render();break;
     case 'clrfst':fst='';render();break;
+    case 'grp':grp=v;fst='';render();break;
+    case 'export':exportCopia();break;
     case 'efst':ef.status=v;render();break;
     case 'afst':captureAddFields();addF.status=v;render();break;
     case 'addvet':doAddVet();break;
@@ -445,7 +477,7 @@ function resolveParent(name,sex){
 
 function doSave(){
   const h=gsel();
-  const nm=gv('ef-nm'),sx=gv('ef-sx'),db=gv('ef-db'),ct=gv('ef-ct'),rg=gv('ef-rg'),ul=gv('ef-ul'),ei=gv('ef-ei'),moRaw=gv('ef-mo'),faRaw=gv('ef-fa'),nt=gv('ef-nt'),vn=gv('ef-vn'),ed2=gv('ef-ed'),lc=gv('loc-custom'),pc=gv('prop-custom');
+  const nm=gv('ef-nm'),sx=gv('ef-sx'),db=gv('ef-db'),ct=gv('ef-ct'),rg=gv('ef-rg'),ul=gv('ef-ul'),ei=gv('ef-ei'),moRaw=gv('ef-mo'),faRaw=gv('ef-fa'),nt=gv('ef-nt'),vn=gv('ef-vn'),ed2=gv('ef-ed'),dst=gv('ef-dst'),lc=gv('loc-custom'),pc=gv('prop-custom');
   const locEl=document.querySelector('input[name="loc"]:checked');
   const propEl=document.querySelector('input[name="prop"]:checked');
   const moR=resolveParent(moRaw,'Hembra'),faR=resolveParent(faRaw,'Macho');
@@ -460,6 +492,7 @@ function doSave(){
     propietario:propEl?propEl.value:(ef.propietario||h.propietario||'Monte Balisa'),
     propCustom:pc!==null?pc:(ef.propCustom||h.propCustom||''),
     eventDate:ed2!==null?ed2:(ef.eventDate||h.eventDate||''),
+    destino:dst!==null?dst:(ef.destino!==undefined?ef.destino:(h.destino||'')),
     photos:ef.photos||h.photos||[]};
   H=H.map(x=>x.id===h.id?updated:x);ed=false;ef={};saveHorse(updated);render();
 }
@@ -562,7 +595,7 @@ function doSaveAdd(){
   addF.motherId=moR.id;addF.fatherId=faR.id;
   const newH={...addF};H.push(newH);selId=addF.id;view='profile';pt='info';saveHorse(newH);render();
 }
-loadD().then(render);
+loadD().then(render).catch(function(){});
 
 // Lightbox
 var _lbP=[],_lbI=0,_lbN='';
